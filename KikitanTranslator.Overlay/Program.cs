@@ -34,12 +34,16 @@ static class Program
         Task.Run(() =>
         {
             while (true)
+            {
                 if (Process.GetProcessesByName("KikitanTranslator.Photino").Length == 0)
                 {
                     Console.WriteLine("Kikitan is not running!");
                     
                     Environment.Exit(0);
                 }
+
+                Thread.Sleep(1000);
+            }
         });
         
         Console.OutputEncoding = System.Text.Encoding.UTF8;
