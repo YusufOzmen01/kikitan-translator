@@ -68,7 +68,10 @@ public class Gemini(ICapture capture) : IRecognizer
                     outputAudioTranscription = new {},
                     generationConfig = new
                     {
-                        responseModalities = (string[])["TEXT"],
+                        // The live translate model only accepts AUDIO now; requesting TEXT gets the
+                        // socket closed with 1007. The translated text still arrives through
+                        // outputAudioTranscription, which is what the handler below reads.
+                        responseModalities = (string[])["AUDIO"],
                         translationConfig = new
                         {
                             targetLanguageCode = language == AppConfig.ConfigObject.SourceLanguage ? AppConfig.ConfigObject.TargetLanguage : AppConfig.ConfigObject.SourceLanguage,
