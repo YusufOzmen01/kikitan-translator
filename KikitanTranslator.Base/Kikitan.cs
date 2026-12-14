@@ -59,9 +59,16 @@ public class Kikitan : IDisposable
         if (final) Log.Debug($"[KKTN] Final recognition received: desktop={_isLoopback}, chars={text.Length}, running={_running}");
         if (AppConfig.ConfigObject.Recognizer == 2)
         {
+            var parts = text.Split("|");
+
+            // The overlay queues every translation it is given and shows each one for at least five
+            // seconds, so Gemini's partial translations made it replay one sentence per update and
+            // fall behind. The other recognizers never send a translation before the final result.
+            var translated = final || !_isLoopback ? parts[1] : "";
+
             foreach (var output in _outputs)
             {
-                output.Send(text.Split("|")[0], text.Split("|")[1], final);
+                output.Send(parts[0], translated, final);
             }
 
             return;
