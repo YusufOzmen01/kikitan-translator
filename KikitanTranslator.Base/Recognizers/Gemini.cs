@@ -23,7 +23,9 @@ public class Gemini(ICapture capture) : IRecognizer
     private string currentOutput = "";
 
     private int _lastTranscription;
-    
+
+    private bool _capturing;
+
     public void Start(string language, IErrorHandler errorHandler)
     {
         Resources.ErrorMessages.messages.Culture = new CultureInfo(AppConfig.ConfigObject.Language == "jp" ? "ja" : AppConfig.ConfigObject.Language);
@@ -94,16 +96,27 @@ public class Gemini(ICapture capture) : IRecognizer
 
             if (_status != RecognizerStatus.Running)
             {
-                capture.OnDataReceived += OnAudioData;
-                
-                if (!capture.Start())
+                // Google ends every live connection after about ten minutes, so this also runs after
+                // a reconnect. The capture is still running then; subscribing again would send every
+                // audio frame twice.
+                if (!_capturing)
                 {
-                    Log.Error("[GEMI] Unable to start capture!");
-                    Stop();
+                    capture.OnDataReceived += OnAudioData;
 
-                    return;
+                    if (!capture.Start())
+                    {
+                        Log.Error("[GEMI] Unable to start capture!");
+                        Stop();
+
+                        return;
+                    }
+
+                    _capturing = true;
                 }
-            
+
+                currentInput = "";
+                currentOutput = "";
+
                 ChangeRecognizerStatus(RecognizerStatus.Running);
                 Log.Information("[GEMI] Gemini recognizer has started");
             }
@@ -162,6 +175,7 @@ public class Gemini(ICapture capture) : IRecognizer
         capture.Stop();
         _client?.Stop(WebSocketCloseStatus.NormalClosure, "User request");
         capture.OnDataReceived -= OnAudioData;
+        _capturing = false;
         ChangeRecognizerStatus(RecognizerStatus.NotStarted);
          
         Log.Information("[GEMI] Gemini translator has stopped");
@@ -178,6 +192,10 @@ public class Gemini(ICapture capture) : IRecognizer
     
     private void OnAudioData(float[] samples, bool speech)
     {
+        // Audio that reaches a new connection before its setup message gets that connection closed,
+        // which turned each reconnect into a burst of failed attempts.
+        if (_status != RecognizerStatus.Running) return;
+
         var payload = new
         {
             realtimeInput = new
